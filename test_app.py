@@ -31,6 +31,14 @@ def test_hotspots(c):
 def test_anomaly_and_history(c):
     assert app.reading("WL-01", 12).anomaly and not app.reading("WL-01", 2).anomaly
     assert all(len(s["history"]) >= 48 for s in c.get("/api/dashboard?mode=demo").json()["sensors"])
+def test_dashboard_model_insights(c):
+    d = c.get("/api/dashboard?mode=demo").json()
+    assert d["insights"]["hotspots"][0]["model"] == "DBSCAN"
+    assert d["insights"]["priority"][0]["model"] == "Priority rules"
+    assert d["insights"]["sensor_anomalies"]
+    sensor = next(s for s in d["sensors"] if s["kind"] == "Air quality")
+    assert sensor["model"] == "Isolation Forest" and sensor["source"] == "simulated"
+    assert "decision score" in sensor["explanation"]
 def test_image_and_date_range(c):
     u = "/api/reports/1/image"
     assert c.put(u, content=b"nope").status_code == 415
@@ -66,7 +74,9 @@ def test_hardware_ingest(c, monkeypatch):
     monkeypatch.setenv("SENSOR_TOKEN", "k")
     r = c.post("/api/sensors/readings", json=s, headers={"x-sensor-token": "k"})
     assert r.json() == {"anomaly": None, "history_used": 0}
-    assert [x["id"] for x in c.get("/api/dashboard").json()["sensors"]] == ["dev1"]
+    sensor = c.get("/api/dashboard").json()["sensors"][0]
+    assert sensor["id"] == "dev1" and sensor["source"] == "device"
+    assert sensor["model"] == "Isolation Forest" and "fewer than 50" in sensor["explanation"]
 def test_address_search_and_invalid(c, monkeypatch):
     seen = []
     def fake(path, **k):

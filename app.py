@@ -88,6 +88,22 @@ def reading(sensor, value, ts=None):
     return Reading(sensor=sensor, value=round(value, 2), ts=ts or datetime.utcnow(),
                    score=float(forests[sensor].decision_function(x)[0]), anomaly=bool(forests[sensor].predict(x)[0] == -1))
 
+def sensor_explanation(sensor, kind, unit, history, mode, target=None, historical=False):
+    latest = target or history[-1]
+    if latest.anomaly is None:
+        return "Isolation Forest has not evaluated this reading because fewer than 50 prior device readings are available."
+    state = "flagged" if latest.anomaly else "classified"
+    timing = "A prior" if historical else "The latest"
+    if mode == "demo":
+        _, _, mean, spread, *_ = SENSORS[sensor]
+        outcome = "outside" if latest.anomaly else "within"
+        return (f"Isolation Forest {state} {timing.lower()} {kind.lower()} value {latest.value} {unit} as "
+                f"{'unusual' if latest.anomaly else 'normal'} because it is {outcome} the learned normal range "
+                f"(mean {mean:g}, spread {spread:g}); decision score {latest.score:.3f}.")
+    return (f"Isolation Forest {state} {timing.lower()} {kind.lower()} value {latest.value} {unit} as "
+            f"{'unusual' if latest.anomaly else 'normal'} after comparing it with prior device readings; "
+            f"decision score {latest.score:.3f}.")
+
 def tick(db, ts=None, spike=None):
     for k, (_, _, mu, sd, *_) in SENSORS.items():
         db.add(reading(k, random.gauss(mu, sd) + (6 * sd if k == spike else 0), ts))
@@ -281,8 +297,14 @@ def dashboard(days: int = 30, category: str = "", severity: str = "", status: st
             if end: rq = rq.filter(Reading.ts < datetime.fromisoformat(end) + timedelta(days=1))
             if days and not (start or end): rq = rq.filter(Reading.ts > datetime.utcnow() - timedelta(days=days))
             h = rq.order_by(Reading.ts.desc()).limit(60).all()
+            latest_anomaly = next((x for x in h if x.anomaly), None)
             if h: sensors.append({"id": k, "kind": kind, "unit": unit, "lat": LAT + a, "lon": LON + b,
-                            "history": [row(x) for x in h[::-1]]})
+                            "history": [row(x) for x in h[::-1]], "model": "Isolation Forest",
+                            "source": "simulated", "model_prediction": h[0].anomaly,
+                            "explanation": sensor_explanation(k, kind, unit, h[::-1], "demo"),
+                            "anomaly_explanation": sensor_explanation(k, kind, unit, h[::-1], "demo",
+                                                                      latest_anomaly, historical=True)
+                            if latest_anomaly else None})
         if mode == "live": sensors = live_sensors(db, days, start, end, lat, lon, km)
     hot = []
     if reports:
@@ -291,9 +313,24 @@ def dashboard(days: int = 30, category: str = "", severity: str = "", status: st
         for l in set(labels) - {-1}:
             g = [r for r, x in zip(reports, labels) if x == l]
             cats = [r["category"] for r in g]
+            priority = max((r["severity"] for r in g), key=["low", "medium", "high", "critical"].index)
             hot.append({"lat": float(np.mean([r["lat"] for r in g])), "lon": float(np.mean([r["lon"] for r in g])),
-                        "count": len(g), "dominant": max(set(cats), key=cats.count), "ids": [r["id"] for r in g]})
-    return {"reports": reports, "hotspots": hot, "sensors": sensors, "categories": list(SEED), "total_in_mode": total_in_mode}
+                        "count": len(g), "dominant": max(set(cats), key=cats.count), "ids": [r["id"] for r in g],
+                        "priority": priority, "model": "DBSCAN",
+                        "insight": f"DBSCAN found {len(g)} nearby reports within a 300 m cluster, mostly "
+                                   f"{max(set(cats), key=cats.count)}; cluster priority is {priority}."})
+    priority = sorted((r for r in reports if r["status"] != "resolved" and r["severity"] in ("high", "critical")),
+                      key=lambda r: ["low", "medium", "high", "critical"].index(r["severity"]), reverse=True)[:5]
+    insights = {
+        "sensor_anomalies": [{"sensor": s["kind"], "model": s["model"], "source": s["source"],
+                              "explanation": s["anomaly_explanation"]} for s in sensors
+                             if s["anomaly_explanation"]],
+        "hotspots": [{"model": h["model"], "insight": h["insight"], "report_ids": h["ids"]} for h in hot],
+        "priority": [{"model": "Priority rules", "report_id": r["id"], "severity": r["severity"],
+                      "reason": r["reason"]} for r in priority]
+    }
+    return {"reports": reports, "hotspots": hot, "sensors": sensors, "categories": list(SEED),
+            "total_in_mode": total_in_mode, "insights": insights}
 
 @app.post("/api/reports", status_code=201)
 def create(n: NewReport, request: Request):
@@ -378,7 +415,14 @@ def live_sensors(db, days, start, end, lat, lon, km):
         h = q.filter(LiveReading.sensor == k).order_by(LiveReading.ts.desc()).limit(60).all()[::-1]
         x = h[-1]
         if lat is None or lon is None or meters(lat, lon, x.lat, x.lon) <= km * 1000:
-            out.append({"id": k, "kind": x.kind, "unit": x.unit, "lat": x.lat, "lon": x.lon, "history": [row(r) for r in h]})
+            history = [row(r) for r in h]
+            latest_anomaly = next((r for r in h if r.anomaly), None)
+            out.append({"id": k, "kind": x.kind, "unit": x.unit, "lat": x.lat, "lon": x.lon, "history": history,
+                        "model": "Isolation Forest", "source": "device", "model_prediction": x.anomaly,
+                        "explanation": sensor_explanation(k, x.kind, x.unit, h, "live"),
+                        "anomaly_explanation": sensor_explanation(k, x.kind, x.unit, h, "live",
+                                                                  latest_anomaly, historical=True)
+                        if latest_anomaly else None})
     return out
 
 @app.post("/api/demo/load")

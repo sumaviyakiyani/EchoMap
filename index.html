@@ -21,6 +21,24 @@ textarea,#q{width:100%}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.
 #spark{display:flex;align-items:end;gap:2px;height:28px;margin-top:6px}#spark i{flex:1;background:#5fe0d0;border-radius:2px 2px 0 0}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi{background:#ffffff12;border-radius:14px;padding:10px}.kpi b{display:block;font-size:26px}
 .bar{height:6px;border-radius:4px;margin:3px 0 8px}#sensors svg{width:100%;height:36px;display:block}
+.sensor-demo{padding:12px;border:1px solid #8c7ddd66;border-radius:14px;background:#ffffff0b;margin:10px 0}
+.sensor-demo b{display:block;color:#ffc46b;margin-bottom:4px}
+.sensor-demo button{margin-top:8px}
+.sensor-card{padding:12px;border:1px solid #8c7ddd55;border-radius:14px;background:#ffffff0b;margin-top:10px}
+.sensor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sensor-head b{font-size:15px}
+.sensor-reading{text-align:right;font-size:20px;font-weight:800;color:#5fe0d0}
+.sensor-reading small{font-size:11px;color:#c8c5ee}
+.sensor-status{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:#c8c5ee}
+.sensor-status i{width:8px;height:8px;border-radius:50%;background:#43dca8;box-shadow:0 0 8px #43dca8}
+.sensor-status.alert i{background:#ff6d86;box-shadow:0 0 8px #ff6d86}
+.sensor-status.pending i{background:#ffc46b;box-shadow:0 0 8px #ffc46b}
+.sensor-card svg{margin-top:8px;height:44px}
+.model-label{display:block;margin-top:5px;color:#a7e8ff;font-size:11px}
+.sensor-explanation{margin-top:7px;padding-top:7px;border-top:1px solid #ffffff18;line-height:1.35}
+.ai-insight{padding:10px;border-left:3px solid #a98bff;border-radius:10px;background:#ffffff0b;margin-top:8px}
+.ai-insight b{display:block;margin-bottom:3px}
+.ai-insight small{margin-top:4px}
 .pin{width:32px;height:32px;border-radius:50% 50% 50% 4px;border:3px solid;display:grid;place-items:center;font-size:15px;box-shadow:0 3px 9px #0007}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#171b45;color:#edf0ff}.leaflet-popup-content img{width:100%;border-radius:8px}
 .tog{display:none}#city{max-width:260px}
@@ -156,10 +174,22 @@ async function load(){const mine=++seq;try{
   d.sensors.forEach(s=>{const x=s.history.at(-1);L.marker([s.lat,s.lon],{icon:icon('📡',x.anomaly?SEV.critical:'#5fe0d0','#10283f')}).bindPopup(`<b>${s.kind} (${mode=='demo'?'simulated':'device reading'})</b><br>${x.value} ${s.unit}, ${x.anomaly==null?'not enough data to judge':x.anomaly?'unusual':'normal'}`).addTo(layer.sens)})}
  layer.hot.clearLayers();d.hotspots.forEach(h=>L.circle([h.lat,h.lon],{radius:250,color:'#ff9f45',fillColor:'#a855f7',fillOpacity:.25,weight:2,dashArray:'6 5'}).bindTooltip(`Hotspot: ${h.count} reports, mostly ${h.dominant}`).addTo(layer.hot));
  $('list').innerHTML=rs.map(r=>{const i=cats.indexOf(r.category);return `<button class="card" data-id="${r.id}" style="border-color:${CAT[i]}"><b>${ICON[i]} ${r.category} #${r.id}</b><br>${esc(r.text)}<br><span class="badge" style="background:${SEV[r.severity]}">${r.severity}</span><span class="badge" style="background:#c9c2ff">${r.status}</span><small>${esc(r.city||'Unknown')}, ${esc(r.country||'Unknown')}<br>${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}<br>${r.source}${r.demo?', demo':''}, ${new Date(r.created).toLocaleString()}</small></button>`}).join('')||`<p>${d.total_in_mode?'No reports match these filters or this city.':'No reports yet. Be the first to submit one.'}</p>`;
- const unusual=d.sensors.filter(s=>s.history.at(-1).anomaly);
- $('stats').innerHTML='<h2>City intelligence</h2><div class="kpis">'+[['Reports',rs.length],['Hotspots',d.hotspots.length],['Resolved',rs.filter(r=>r.status=='resolved').length],['Critical open',rs.filter(r=>r.severity=='critical'&&r.status!='resolved').length]].map(([a,b])=>`<div class="kpi">${a}<b>${b}</b></div>`).join('')+'</div>'+bars('Categories',cats,rs,'category',(k,i)=>CAT[i])+bars('Severity',Object.keys(SEV),rs,'severity',k=>SEV[k]);
- $('sensors').innerHTML=`<h2>IoT sensors</h2><small>${mode=='demo'?'DEMO SENSOR MODE: simulated, not real-world measurements.':'Device readings only. Judging needs 50 earlier readings per sensor.'}</small><p>${!d.sensors.length?mode=='demo'?'No simulated sensors for this city or date range.':'Live sensor data is unavailable: no device has sent readings here in this period.':unusual.length?'Unusual now: '+unusual.map(s=>s.kind).join(', '):'No unusual readings detected.'}</p>`+d.sensors.map(s=>{const h=s.history,v=h.map(x=>x.value),lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>i/(h.length-1||1)*200,Y=x=>33-(x-lo)/sp*30,x=h.at(-1),past=h.filter(z=>z.anomaly).at(-1);
-  return `<div><b>${s.kind}</b> <span style="float:right;color:${x.anomaly?SEV.critical:SEV.low}">${x.value} ${s.unit}</span><svg viewBox="0 0 200 36"><polyline fill="none" stroke="#5fe0d0" points="${v.map((y,i)=>X(i)+','+Y(y))}"/>${h.map((z,i)=>z.anomaly?`<circle cx="${X(i)}" cy="${Y(z.value)}" r="3" fill="#ff6d86"/>`:'').join('')}</svg>${past?`<small>Last anomaly ${new Date(past.ts).toLocaleString()}: ${past.value}</small>`:''}</div>`}).join('');
+ const demoKinds=['Air quality','Noise','Temperature','Water level'];
+ const sensorData=mode=='demo'?d.sensors.filter(s=>demoKinds.includes(s.kind)):d.sensors;
+  const unusual=sensorData.filter(s=>s.history.at(-1).anomaly);
+  const insights=d.insights||{sensor_anomalies:[],hotspots:[],priority:[]};
+  const insightBlocks=[
+   ...insights.sensor_anomalies.map(x=>`<div class="ai-insight"><b>${esc(x.sensor)} · ${esc(x.model)}</b>${esc(x.explanation)}<small>${x.source=='simulated'?'Simulated demo prediction':'Actual device prediction'}</small></div>`),
+   ...insights.hotspots.map(x=>`<div class="ai-insight"><b>Emerging hotspot · ${esc(x.model)}</b>${esc(x.insight)}<small>Reports: ${x.report_ids.join(', ')}</small></div>`),
+   ...insights.priority.map(x=>`<div class="ai-insight"><b>Report #${x.report_id} · ${esc(x.severity)} priority</b>${esc(x.reason)}<small>${esc(x.model)} — model-assisted analysis</small></div>`)]
+  $('stats').innerHTML='<h2>City intelligence</h2><div class="kpis">'+[['Reports',rs.length],['Hotspots',d.hotspots.length],['Resolved',rs.filter(r=>r.status=='resolved').length],['Critical open',rs.filter(r=>r.severity=='critical'&&r.status!='resolved').length]].map(([a,b])=>`<div class="kpi">${a}<b>${b}</b></div>`).join('')+'</div>'+bars('Categories',cats,rs,'category',(k,i)=>CAT[i])+bars('Severity',Object.keys(SEV),rs,'severity',k=>SEV[k])+
+   `<h2>AI & model insights</h2><small>Actual predictions and explanations from the current backend models.</small>`+
+   (insightBlocks.length?insightBlocks.join(''):'<p>No unusual sensor, emerging hotspot, or high-priority report patterns were identified in this period.</p>');
+ const source=mode=='demo'?'<span class="badge" style="background:#ffa24c">DEMO MODE — SIMULATED</span>':'<span class="badge" style="background:#43dca8">ACTUAL DEVICE READINGS</span>';
+ const empty=mode=='demo'?'No simulated sensors for this city or date range.':'No actual device readings have been received for this city in this period.';
+ const demoPrompt=mode=='live'?`<div class="sensor-demo"><b>Demo Mode</b><small>Explore realistic simulated readings for air quality, noise, temperature, and water level. Demo readings are clearly labeled and are never treated as real hardware data.</small><button type="button" data-demo-sensors>Open Demo Mode</button></div>`:'';
+ $('sensors').innerHTML=`<h2>IoT sensors</h2>${source}<small>${mode=='demo'?'Simulated values for hackathon demonstration only.':'Actual readings from connected devices only. Anomaly status requires 50 earlier readings.'}</small>${demoPrompt}<p>${!sensorData.length?empty:unusual.length?'Unusual readings: '+unusual.map(s=>s.kind).join(', '):'All latest readings are within the expected range.'}</p>`+sensorData.map(s=>{const h=s.history,v=h.map(x=>x.value),lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>i/(h.length-1||1)*200,Y=x=>33-(x-lo)/sp*30,x=h.at(-1),past=h.filter(z=>z.anomaly).at(-1),status=x.anomaly===null?'pending':x.anomaly?'alert':'normal',label=x.anomaly===null?'Awaiting baseline':x.anomaly?'Unusual reading':'Normal';
+  return `<div class="sensor-card" data-source="${s.source}"><div class="sensor-head"><div><b>${esc(s.kind)}</b><small>${s.source=='simulated'?'Simulated demo sensor':'Actual device sensor'}</small></div><div class="sensor-reading">${x.value}<small>${esc(s.unit)}</small></div></div><div class="sensor-status ${status}"><i></i>${label}</div><small class="model-label">${esc(s.model)} · ${s.source=='simulated'?'Simulated prediction':'Actual device prediction'}</small><svg viewBox="0 0 200 36" role="img" aria-label="${esc(s.kind)} trend"><polyline fill="none" stroke="#5fe0d0" stroke-width="2" points="${v.map((y,i)=>X(i)+','+Y(y))}"/>${h.map((z,i)=>z.anomaly?`<circle cx="${X(i)}" cy="${Y(z.value)}" r="3" fill="#ff6d86"/>`:'').join('')}</svg><small class="sensor-explanation">${esc(s.explanation)}</small>${past?`<small>Latest anomaly ${new Date(past.ts).toLocaleString()}: ${past.value} ${esc(s.unit)}</small><small class="sensor-explanation">${esc(s.anomaly_explanation)}</small>`:''}</div>`}).join('');
  $('empty').hidden=!(mode=='live'&&!d.total_in_mode&&!sessionStorage.hideEmpty&&!pin);
  $('spots').innerHTML=d.hotspots.map(x=>`<p><b>${x.count} reports</b>, mostly ${x.dominant}<br><small>${x.lat.toFixed(4)}, ${x.lon.toFixed(4)}</small></p>`).join('')||`<p>${rs.length<3?'Not enough data: at least 3 nearby reports are needed.':'No cluster of 3 reports within 300 m steps.'}</p>`;
  const towns={};rs.forEach(r=>{const k=`${r.city||'Unknown'}, ${r.country||'Unknown'}`;towns[k]=(towns[k]||0)+1});
@@ -183,6 +213,7 @@ const mark=b=>document.querySelectorAll('[data-d]').forEach(x=>x.classList.toggl
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{days=b.dataset.d;$('start').value=$('end').value='';mark(b);refresh()});
 $('start').onchange=$('end').onchange=()=>{mark();refresh()};
 document.querySelectorAll('[data-l]').forEach(b=>b.onchange=()=>b.checked?layer[b.dataset.l].addTo(map):layer[b.dataset.l].remove());
+ $('sensors').onclick=e=>{if(e.target.closest('[data-demo-sensors]'))document.querySelector('.demo').click()};
 document.querySelectorAll('[data-base]').forEach(b=>b.onchange=()=>{if(!b.checked)return;if(b.dataset.base==='satellite'){street.remove();satellite.addTo(map);labels.addTo(map)}else{satellite.remove();labels.remove();street.addTo(map)}map.invalidateSize()});
 const show=n=>{document.querySelectorAll('section').forEach(x=>x.classList.toggle('on2',x.id=='s-'+n));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.s==n));document.body.classList.toggle('maponly',n=='map');setTimeout(()=>map.invalidateSize(),50)};
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.closest('#empty')){sessionStorage.hideEmpty=1;$('empty').hidden=true}show(b.dataset.s)});
