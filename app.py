@@ -97,7 +97,10 @@ class NewReport(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     source: Literal["text", "voice"] = "text"
-    category: Optional[Literal[tuple(SEED)]] = None
+    category: Optional[Literal[
+        "Road damage", "Streetlight", "Waste", "Water leakage", "Drainage",
+        "Noise", "Air quality", "Traffic", "Other"
+    ]] = None
     website: str = ""  # honeypot: people never see it
 
 logger = logging.getLogger("echomap")
