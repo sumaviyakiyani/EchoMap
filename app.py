@@ -18,7 +18,9 @@ load_dotenv()
 GEOAPIFY_API_KEY = os.getenv("GEOAPIFY_API_KEY")
 CITY, COUNTRY = os.getenv("CITY_NAME", "Rawalpindi"), os.getenv("CITY_COUNTRY", "Pakistan")
 LAT, LON = float(os.getenv("CITY_LAT", 33.60)), float(os.getenv("CITY_LON", 73.05))
-engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///echomap.db"), connect_args={"check_same_thread": False})
+VERCEL = os.getenv("VERCEL") == "1"
+DATABASE_URL = os.getenv("DATABASE_URL") or ("sqlite:////tmp/echomap.db" if VERCEL else "sqlite:///echomap.db")
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 DB, Base = sessionmaker(engine), declarative_base()
 
 class Report(Base):
@@ -73,14 +75,12 @@ def assess(db, text, cat, lat, lon, demo=False):
 SENSORS = {"AQ-01": ("Air quality", "AQI", 80, 10, .008, .006), "NS-01": ("Noise", "dB", 58, 5, -.006, .009),
            "WL-01": ("Water leakage", "L/min", 2, .5, .004, -.008), "WB-01": ("Waste bin", "% full", 50, 12, -.009, -.005),
            "TP-01": ("Temperature", "°C", 18, 2, .001, .002), "WT-01": ("Water level", "cm", 120, 8, .006, -.002)}
-MODELS = os.getenv("MODEL_PATH", "iforest.joblib")
+MODELS = os.getenv("MODEL_PATH") or os.path.join(os.path.dirname(__file__), "iforest.joblib")
 
 def train():
     rng = np.random.default_rng(42)
-    m = {k: IsolationForest(contamination=.01, random_state=42).fit(rng.normal(v[2], v[3], (1000, 1))) for k, v in SENSORS.items()}
-    joblib.dump(m, MODELS)
-    return joblib.load(MODELS)
-forests = train()
+    return {k: IsolationForest(contamination=.01, random_state=42).fit(rng.normal(v[2], v[3], (1000, 1))) for k, v in SENSORS.items()}
+forests = joblib.load(MODELS) if os.path.isfile(MODELS) else train()
 
 def reading(sensor, value, ts=None):
     x = [[value]]
@@ -215,7 +215,7 @@ def add(db, n, created=None, demo=False, status="new", place=None):
     db.add(r); db.commit(); db.refresh(r)
     return r
 
-UPLOADS = os.getenv("UPLOAD_DIR", "uploads")
+UPLOADS = os.getenv("UPLOAD_DIR") or ("/tmp/uploads" if VERCEL else "uploads")
 EXT = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png"}
 def image_path(rid):
     return next((f for e in EXT.values() if os.path.exists(f := f"{UPLOADS}/{rid}.{e}")), None)
