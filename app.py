@@ -80,7 +80,8 @@ MODELS = os.getenv("MODEL_PATH") or os.path.join(os.path.dirname(__file__), "ifo
 def train():
     rng = np.random.default_rng(42)
     return {k: IsolationForest(contamination=.01, random_state=42).fit(rng.normal(v[2], v[3], (1000, 1))) for k, v in SENSORS.items()}
-forests = joblib.load(MODELS) if os.path.isfile(MODELS) else train()
+
+forests = train()
 
 def reading(sensor, value, ts=None):
     x = [[value]]
