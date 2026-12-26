@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EchoMap AI</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(circle at 20% 0,#1d2d66,#080d1d 60%);color:#edf0ff;font:14px/1.45 Manrope,"Segoe UI",system-ui,sans-serif}
+header{flex-wrap:wrap;display:flex;align-items:center;gap:12px;padding:10px 16px}h1{font-size:21px;margin:0 auto 0 0;letter-spacing:-.02em}h2{font-size:15px;margin:0 0 10px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:clamp(230px,16vw,320px) 1fr clamp(230px,16vw,320px);gap:12px;padding:0 12px 12px}
+aside{overflow:auto;min-height:0}.g{background:linear-gradient(155deg,#453083b8,#1a1d49e6);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:inset 0 1px #c9b8ff40,0 12px 30px #0005;backdrop-filter:blur(16px)}
+.t{background:linear-gradient(155deg,#12606bb8,#162247e6)}
+input,select,textarea,button{font:inherit;color:inherit;background:#0e1433;border:1px solid #8c7ddd66;border-radius:10px;padding:8px 10px;max-width:100%}
+button{cursor:pointer;background:#40327e}button:hover,.on{background:#7458d8}.main{background:linear-gradient(90deg,#7656e8,#167f91);width:100%;margin-top:8px}
+textarea,#q{width:100%}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.row>select{flex:1 1 100%;min-width:0}summary{cursor:pointer;font-weight:700}
+.card{display:block;width:100%;text-align:left;background:#ffffff0f;border:0;border-radius:14px;margin-top:9px;padding:11px;border-left:3px solid}
+.badge{display:inline-block;border-radius:20px;padding:1px 8px;font-size:12px;font-weight:700;color:#0b1029;margin-right:4px}small{display:block;color:#c8c5ee;font-size:12px}
+#wrap{position:relative;min-height:0;border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px #65dceb66,0 0 36px #32d5e822}#map{position:absolute;inset:0;background:#e8e4da}
+#tile{position:absolute;z-index:900;top:12px;left:60px;right:190px;background:#111936ee;border-radius:10px;padding:8px 12px}#tile:empty{display:none}
+#layers{position:absolute;z-index:800;top:12px;right:12px;background:#111936e8;border-radius:12px;padding:8px 12px}#layers label{display:block}
+#time{position:absolute;z-index:800;left:12px;right:12px;bottom:26px;background:#171a46e6;border-radius:16px;padding:10px 12px;backdrop-filter:blur(14px)}#time .row{margin:0;align-items:center}
+#spark{display:flex;align-items:end;gap:2px;height:28px;margin-top:6px}#spark i{flex:1;background:#5fe0d0;border-radius:2px 2px 0 0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi{background:#ffffff12;border-radius:14px;padding:10px}.kpi b{display:block;font-size:26px}
+.bar{height:6px;border-radius:4px;margin:3px 0 8px}#sensors svg{width:100%;height:36px;display:block}
+.pin{width:32px;height:32px;border-radius:50% 50% 50% 4px;border:3px solid;display:grid;place-items:center;font-size:15px;box-shadow:0 3px 9px #0007}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#171b45;color:#edf0ff}.leaflet-popup-content img{width:100%;border-radius:8px}
+.tog{display:none}#city{max-width:260px}
+@media(max-width:1100px){main{grid-template-columns:1fr}#wrap{grid-area:1/1}.tog{display:block}aside{display:none;position:fixed;z-index:2000;top:110px;bottom:8px;width:min(330px,92vw)}#left{left:8px}#right{right:8px}aside.open{display:block}#tile{right:12px;top:auto;bottom:150px;left:12px}}
+main{grid-template-columns:clamp(280px,27vw,390px) 1fr}
+nav{display:flex;gap:6px;padding:0 12px 10px;overflow-x:auto;flex-shrink:0}nav button{white-space:nowrap}section{display:none}section.on2{display:block}
+.leaflet-tile-pane{filter:none}#map{background:#e8e4da}
+.leaflet-bar a{background:#17204a;color:#8ef0ff;border-color:#4b4f8c}
+#badge{border-radius:20px;padding:3px 12px;font-weight:700;color:#08101f;background:#43dca8}body.demomode #badge{background:#ffa24c}
+#empty{position:absolute;z-index:850;top:45%;left:50%;transform:translate(-50%,-50%);width:min(340px,85%);text-align:center;padding:20px;border-radius:20px;background:#1b1c52ee;box-shadow:0 0 40px #8d6bff66}
+@media(max-width:1100px){main{grid-template-columns:1fr}#side{display:block;position:static;width:auto;grid-area:1/1;z-index:1000;background:#080d1d}body.maponly #side{display:none}}
+#wrap{display:flex;flex-direction:column;min-height:clamp(360px,70dvh,560px)}#mapbox{position:relative;flex:1;min-height:0}
+#locate{display:flex;flex:0 0 auto;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;background:linear-gradient(135deg,#453083e6,#17224ae6);backdrop-filter:blur(14px);position:relative;z-index:1000}
+#locate input{flex:1 1 110px;min-width:0}#where{flex:1;min-width:180px;font-size:13px}button:disabled{opacity:.5;cursor:default}
+</style>
+<header><h1>EchoMap AI</h1><form id="find" class="row" style="margin:0"><input id="place" aria-label="City" placeholder="Search any city" required minlength="2"><button>Search</button><select id="city" aria-label="Matching cities" hidden></select><button type="button" id="world">All cities</button></form><span id="badge"></span><button id="live">Live data</button><button class="demo">Demo mode</button></header>
+<nav><button data-s="report">Report a Problem</button><button data-s="map">City Map</button><button data-s="reports">Reports</button><button data-s="hotspots">Hotspots</button><button data-s="sensors">IoT Sensors</button><button data-s="analytics">Analytics</button></nav><main><aside id="side">
+<section class="g" id="s-report"><h2>Report a problem</h2><small>1. Search your city. 2. Search the address or click the map, then confirm the pin. 3. Describe it and submit. Reports and photos are public, so leave out personal details.</small><select id="pick" aria-label="Report category" style="width:100%;margin:8px 0"><option value="">Category: detect automatically</option></select><input id="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><textarea id="text" rows="3" aria-label="Description" placeholder="What is wrong? Then click the map to set the spot."></textarea>
+<div class="row"><button id="mic">🎤 Voice</button><button id="type">⌨️ Text</button><select id="lang" aria-label="Voice language"><option value="en-US">English</option><option value="ur-PK">Urdu</option></select></div>
+<small>Image (JPEG or PNG, optional)</small><input id="img" type="file" accept="image/jpeg,image/png">
+<small><label><input id="ok" type="checkbox"> I consent to publishing this photo, and to my browser processing voice input</label></small>
+<button class="main" id="send">Submit report</button><div id="msg" role="status"></div></section>
+<section class="g" id="s-map"><h2>City map</h2><p>Click the map to set a report location. Use the layer switches to show reports, hotspots and sensors.</p></section>
+<section class="g" id="s-reports"><h2>Reports</h2><input id="q" placeholder="Search reports"><div class="row"><select id="category" aria-label="Category"><option value="">All categories</option></select><select id="severity" aria-label="Severity"><option value="">All severities</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select><select id="status" aria-label="Status"><option value="">All statuses</option><option>new</option><option>review</option><option>resolved</option></select></div><div id="list">Loading reports…</div></section>
+<section class="g" id="s-hotspots"><h2>Hotspots</h2><div id="spots"></div></section>
+<section class="g t" id="s-sensors"><div id="sensors"></div></section>
+<section class="g t" id="s-analytics"><div id="stats"></div></section>
+</aside><div id="wrap"><form id="locate"><b>Search Location</b><input id="street" placeholder="Street (e.g. Street 6)" maxlength="60"><input id="district" placeholder="Area" maxlength="60"><input id="town" placeholder="City" maxlength="60" required><input id="nation" placeholder="Country" maxlength="60"><button>Find</button><button type="button" id="locate-me">📍 Use My Current Location</button><button type="button" id="confirm" disabled>Confirm location</button><span id="where" role="status">Search an address or click the map, then drag the pin. Location access requires your permission.</span></form><div id="mapbox"><div id="map"></div><div id="tile" role="status">Loading map…</div>
+<div id="empty" hidden><h2>No reports here yet</h2><p>Search your city, click the map where the problem is, then describe it.</p><button data-s="report">Submit the first report</button> <button class="demo">Explore demo mode</button></div><div id="layers"><label><input type="radio" name="basemap" checked data-base="satellite"> Satellite</label><label><input type="radio" name="basemap" data-base="street"> Street Map</label><label><input type="checkbox" checked data-l="marks"> Reports</label><label><input type="checkbox" checked data-l="hot"> Hotspots</label><label><input type="checkbox" checked data-l="sens"> Sensors</label></div>
+<div id="time"><div class="row"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="0">All time</button><input type="date" id="start" aria-label="From date"><input type="date" id="end" aria-label="To date"><span id="total"></span></div><div id="spark" title="Reports per day"></div></div></div>
+</div></main>
+<script>
+const $=i=>document.getElementById(i),SEV={low:'#43dca8',medium:'#ffc35c',high:'#ff975f',critical:'#ff6d86'},
+CAT=['#ff9f45','#ffc46b','#ff7e5f','#35dcf5','#6ff0e6','#a98bff','#c9b6ff','#e879f9','#b8d8ff'],ICON=['🚧','💡','🗑️','💧','🌊','🔊','🌫️','🚦','📍'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const map=L.map('map'),layer={marks:L.markerClusterGroup(),hot:L.layerGroup(),sens:L.layerGroup()},byId={};
+let mode='live',area=null,found=[],pin,pos,cats=[],source='text',days=30,seq=0,ok=0,bad=0;
+const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}),
+satellite=L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'Tiles © Esri, Vantor, Earthstar Geographics, and the GIS User Community'}),
+labels=L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'Labels © Esri'});
+const track=t=>t.on('loading',()=>{ok=bad=0;$('tile').textContent='Loading map…'}).on('tileload',e=>{if(e.tile.src.startsWith('http'))ok++}).on('tileerror',()=>bad++)
+.on('load',()=>setTimeout(()=>$('tile').textContent=bad?'Some of the map could not load. Check your connection, then zoom or reload.':'',50));
+[street,satellite,labels].forEach(track);satellite.addTo(map);labels.addTo(map);map.attributionControl.addAttribution('Search: Nominatim');Object.values(layer).forEach(l=>l.addTo(map));
+let confirmed=false;
+const clearPin=()=>{if(pin)pin.remove();pin=pos=null;confirmed=false;$('confirm').disabled=true};
+const resetMap=()=>{clearPin();Object.values(layer).forEach(l=>l.clearLayers());Object.keys(byId).forEach(k=>delete byId[k]);map.closePopup();map.setView([25,20],2);map.invalidateSize()};
+const moved=ll=>{$('empty').hidden=true;pos=ll.wrap();confirmed=false;$('confirm').disabled=false;$('where').textContent=`Pin at ${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}. Drag to adjust, then confirm.`};
+const setPin=ll=>{if(pin)pin.setLatLng(ll);else pin=L.marker(ll,{draggable:true,autoPan:true,zIndexOffset:1000,title:'Report location'}).addTo(map).on('drag dragend',()=>moved(pin.getLatLng()));moved(L.latLng(ll))};
+map.on('click',e=>setPin(e.latlng));new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+$('confirm').onclick=async()=>{confirmed=true;$('confirm').disabled=true;$('where').textContent=`Location confirmed: ${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;show('report');
+ try{const r=await fetch(`/api/geocode/reverse?lat=${pos.lat}&lon=${pos.lng}`),x=await r.json();if(!r.ok)throw x;$('where').textContent=`Location confirmed: ${x.name} (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)})`}catch(e){$('where').textContent=`Location confirmed: ${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}. Address lookup unavailable.`}};
+const pick=m=>{map.setView([m.lat,m.lon],17);setPin([m.lat,m.lon]);const name=m.matched_name||m.name;const exact=m.match==='exact';$('where').textContent=`Matched ${name}. ${exact?'':'Nearby or area match; '}Drag the pin to the exact spot, then confirm.`};
+$('locate').onsubmit=async e=>{e.preventDefault();const say=t=>$('where').textContent=t;clearPin();say('Searching…');
+ try{const r=await fetch('/api/geocode/address?q='+encodeURIComponent(['street','district','town','nation'].map(k=>$(k).value.trim()).filter(Boolean).join(', ')));const x=await r.json();if(!r.ok)throw x;
+  const exact=x.filter(m=>m.match==='exact'),relevant=x.filter(m=>m.match==='relevant');
+  if(exact.length===1)pick(exact[0]);
+  else if(exact.length>1)say('Multiple exact matches found. Try adding a nearby landmark or select the location manually on the map.');
+  else if(relevant.length===1)pick(relevant[0]);
+  else if(relevant.length>1)say('Multiple nearby matches found. Try adding a nearby landmark or select the location manually on the map.');
+  else say('Exact address not found. Try adding a nearby landmark or select the location manually on the map.')}catch(err){say(typeof err.detail=='string'?err.detail:'Address search failed.')}};
+$('locate-me').onclick=()=>{const say=t=>$('where').textContent=t;if(!navigator.geolocation)return say('Current location is not supported by this browser. Use address search or click the map.');
+ say('Requesting your current location…');navigator.geolocation.getCurrentPosition(p=>{const ll=L.latLng(p.coords.latitude,p.coords.longitude);map.setView(ll,17);setPin(ll);say('Current location selected. Review the pin and press Confirm location.')},e=>{const messages={1:'Location permission denied. Use address search or click the map.',2:'Current location unavailable. Try again or use address search.',3:'Location request timed out. Try again or use address search.'};say(messages[e.code]||'Could not get your current location. Use address search or click the map.')},{enableHighAccuracy:true,timeout:10000,maximumAge:60000})};
+const icon=(t,bg,edge)=>L.divIcon({className:'',iconSize:[32,32],iconAnchor:[16,30],popupAnchor:[0,-28],html:`<div class="pin" style="background:${bg};border-color:${edge}">${t}</div>`});
+const bars=(title,keys,rs,f,col)=>`<h2 style="margin-top:14px">${title}</h2>`+keys.map((k,i)=>{const n=rs.filter(r=>r[f]==k).length;return n?`${k} <b style="float:right">${n}</b><div class="bar" style="width:${n/rs.length*100}%;background:${col(k,i)}"></div>`:''}).join('');
+async function load(){const mine=++seq;try{
+ const p=new URLSearchParams({days,mode});['q','category','severity','status','start','end'].forEach(k=>p.set(k,$(k).value));if(area)for(const k in area)p.set(k,area[k]);
+ const res=await fetch('/api/dashboard?'+p);if(!res.ok)throw 0;const d=await res.json();if(mine!=seq)return;const rs=d.reports;
+ if(!cats.length){cats=d.categories;cats.forEach(c=>{$('category').add(new Option(c));$('pick').add(new Option(c))})}
+ if(!document.querySelector('.leaflet-popup')){layer.marks.clearLayers();layer.sens.clearLayers();
+  rs.forEach(r=>{const i=cats.indexOf(r.category);byId[r.id]=L.marker([r.lat,r.lon],{icon:icon(ICON[i],CAT[i],SEV[r.severity]),title:`Report ${r.id}: ${r.category}`}).bindPopup(`<b>${ICON[i]} ${r.category} #${r.id}</b><p>${esc(r.text)}</p><small>${esc(r.city||'Unknown')}, ${esc(r.country||'Unknown')}<br>${new Date(r.created).toLocaleString()}<br>${r.confidence==null?'Category chosen by reporter':'Auto category, model score '+Math.round(r.confidence*100)+'% (small English training set, check it)'}</small>${r.image?`<img src="/api/reports/${r.id}/image" alt="Submitted photo">`:''}<b>${r.severity}</b>: ${r.reason}<br>Status: ${r.status}${r.duplicate_of?`<br>Possible duplicate of #${r.duplicate_of}`:''}<div class="row"><button onclick="setStatus(${r.id},'review')">Mark for review</button><button onclick="setStatus(${r.id},'resolved')">Resolve</button></div>`).addTo(layer.marks)});
+  d.sensors.forEach(s=>{const x=s.history.at(-1);L.marker([s.lat,s.lon],{icon:icon('📡',x.anomaly?SEV.critical:'#5fe0d0','#10283f')}).bindPopup(`<b>${s.kind} (${mode=='demo'?'simulated':'device reading'})</b><br>${x.value} ${s.unit}, ${x.anomaly==null?'not enough data to judge':x.anomaly?'unusual':'normal'}`).addTo(layer.sens)})}
+ layer.hot.clearLayers();d.hotspots.forEach(h=>L.circle([h.lat,h.lon],{radius:250,color:'#ff9f45',fillColor:'#a855f7',fillOpacity:.25,weight:2,dashArray:'6 5'}).bindTooltip(`Hotspot: ${h.count} reports, mostly ${h.dominant}`).addTo(layer.hot));
+ $('list').innerHTML=rs.map(r=>{const i=cats.indexOf(r.category);return `<button class="card" data-id="${r.id}" style="border-color:${CAT[i]}"><b>${ICON[i]} ${r.category} #${r.id}</b><br>${esc(r.text)}<br><span class="badge" style="background:${SEV[r.severity]}">${r.severity}</span><span class="badge" style="background:#c9c2ff">${r.status}</span><small>${esc(r.city||'Unknown')}, ${esc(r.country||'Unknown')}<br>${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}<br>${r.source}${r.demo?', demo':''}, ${new Date(r.created).toLocaleString()}</small></button>`}).join('')||`<p>${d.total_in_mode?'No reports match these filters or this city.':'No reports yet. Be the first to submit one.'}</p>`;
+ const unusual=d.sensors.filter(s=>s.history.at(-1).anomaly);
+ $('stats').innerHTML='<h2>City intelligence</h2><div class="kpis">'+[['Reports',rs.length],['Hotspots',d.hotspots.length],['Resolved',rs.filter(r=>r.status=='resolved').length],['Critical open',rs.filter(r=>r.severity=='critical'&&r.status!='resolved').length]].map(([a,b])=>`<div class="kpi">${a}<b>${b}</b></div>`).join('')+'</div>'+bars('Categories',cats,rs,'category',(k,i)=>CAT[i])+bars('Severity',Object.keys(SEV),rs,'severity',k=>SEV[k]);
+ $('sensors').innerHTML=`<h2>IoT sensors</h2><small>${mode=='demo'?'DEMO SENSOR MODE: simulated, not real-world measurements.':'Device readings only. Judging needs 50 earlier readings per sensor.'}</small><p>${!d.sensors.length?mode=='demo'?'No simulated sensors for this city or date range.':'Live sensor data is unavailable: no device has sent readings here in this period.':unusual.length?'Unusual now: '+unusual.map(s=>s.kind).join(', '):'No unusual readings detected.'}</p>`+d.sensors.map(s=>{const h=s.history,v=h.map(x=>x.value),lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>i/(h.length-1||1)*200,Y=x=>33-(x-lo)/sp*30,x=h.at(-1),past=h.filter(z=>z.anomaly).at(-1);
+  return `<div><b>${s.kind}</b> <span style="float:right;color:${x.anomaly?SEV.critical:SEV.low}">${x.value} ${s.unit}</span><svg viewBox="0 0 200 36"><polyline fill="none" stroke="#5fe0d0" points="${v.map((y,i)=>X(i)+','+Y(y))}"/>${h.map((z,i)=>z.anomaly?`<circle cx="${X(i)}" cy="${Y(z.value)}" r="3" fill="#ff6d86"/>`:'').join('')}</svg>${past?`<small>Last anomaly ${new Date(past.ts).toLocaleString()}: ${past.value}</small>`:''}</div>`}).join('');
+ $('empty').hidden=!(mode=='live'&&!d.total_in_mode&&!sessionStorage.hideEmpty&&!pin);
+ $('spots').innerHTML=d.hotspots.map(x=>`<p><b>${x.count} reports</b>, mostly ${x.dominant}<br><small>${x.lat.toFixed(4)}, ${x.lon.toFixed(4)}</small></p>`).join('')||`<p>${rs.length<3?'Not enough data: at least 3 nearby reports are needed.':'No cluster of 3 reports within 300 m steps.'}</p>`;
+ const towns={};rs.forEach(r=>{const k=`${r.city||'Unknown'}, ${r.country||'Unknown'}`;towns[k]=(towns[k]||0)+1});
+ $('stats').insertAdjacentHTML('beforeend',`<h2>Status</h2><p>Open: ${rs.filter(r=>r.status!='resolved').length}, resolved: ${rs.filter(r=>r.status=='resolved').length}</p><h2>By city</h2>`+(Object.entries(towns).map(([k,v])=>`<p>${esc(k)}: ${v}</p>`).join('')||'<p>No data.</p>'));
+ $('total').textContent=rs.length+' reports';const n={};rs.forEach(r=>{const k=r.created.slice(0,10);n[k]=(n[k]||0)+1});const max=Math.max(...Object.values(n));
+ $('spark').innerHTML=Object.keys(n).sort().map(k=>`<i title="${k}: ${n[k]}" style="height:${n[k]/max*100}%"></i>`).join('');
+}catch(e){$('msg').textContent='Could not load data. Check that the server is running.';$('total').textContent='Data unavailable'}}
+const refresh=()=>{map.closePopup();load()};
+async function setStatus(id,s){const go=t=>fetch(`/api/reports/${id}?status=${s}`,{method:'PATCH',headers:{'x-admin-token':t}});let r=await go('');if(r.status==403)r=await go(prompt('Moderator token')||'');if(!r.ok)$('msg').textContent='Status was not changed.';refresh()}
+$('list').onclick=e=>{const c=e.target.closest('.card');if(!c)return;if(innerWidth<=1100)show('map');const b=document.querySelector('[data-l=marks]');b.checked=true;layer.marks.addTo(map);const m=byId[c.dataset.id];layer.marks.zoomToShowLayer(m,()=>m.openPopup())};
+$('send').onclick=async()=>{const say=t=>$('msg').textContent=t,f=$('img').files[0];
+ if(mode=='demo')return say('Switch to Live data to submit a real report.');if(!pos||$('text').value.trim().length<5)return say('Enter at least 5 characters and set a location.');if(!confirmed)return say('Press Confirm location above the map first.');
+ if(f&&!$('ok').checked)return say('Tick the consent box to send a photo.');if(f&&f.size>5e6)return say('Image must be under 5 MB.');
+ $('send').disabled=true;try{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('text').value,lat:pos.lat,lon:pos.wrap().lng,source,category:$('pick').value||null,website:$('website').value})});if(!r.ok)throw await r.json();const x=await r.json();
+  const u=f?await fetch(`/api/reports/${x.id}/image`,{method:'PUT',body:f}):null;say(`Saved #${x.id} as ${x.category}, ${x.severity}.${u&&!u.ok?' The photo was not accepted.':''}`);$('text').value=$('img').value='';if(area&&map.distance([area.lat,area.lon],pos)>25000)area=null;clearPin();source='text';refresh()}catch(e){say(typeof e.detail=='string'?e.detail:'Report was not saved. Check your entry and connection.')}$('send').disabled=false};
+$('mic').onclick=()=>{const S=window.SpeechRecognition||window.webkitSpeechRecognition,say=t=>$('msg').textContent=t;if(!S)return say('Voice input is not available in this browser. Type instead.');if(!$('ok').checked)return say('Tick the consent box to use voice.');
+ const s=new S();s.lang=$('lang').value;s.onresult=e=>{$('text').value=e.results[0][0].transcript;source='voice';say('Check the text, then submit.')};s.onerror=()=>say('Voice input failed. Type instead.');s.start();say('Listening…')};
+$('type').onclick=()=>{source='text';$('text').focus()};
+['q','category','severity','status'].forEach(k=>$(k).oninput=refresh);
+const mark=b=>document.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x==b));
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{days=b.dataset.d;$('start').value=$('end').value='';mark(b);refresh()});
+$('start').onchange=$('end').onchange=()=>{mark();refresh()};
+document.querySelectorAll('[data-l]').forEach(b=>b.onchange=()=>b.checked?layer[b.dataset.l].addTo(map):layer[b.dataset.l].remove());
+document.querySelectorAll('[data-base]').forEach(b=>b.onchange=()=>{if(!b.checked)return;if(b.dataset.base==='satellite'){street.remove();satellite.addTo(map);labels.addTo(map)}else{satellite.remove();labels.remove();street.addTo(map)}map.invalidateSize()});
+const show=n=>{document.querySelectorAll('section').forEach(x=>x.classList.toggle('on2',x.id=='s-'+n));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.s==n));document.body.classList.toggle('maponly',n=='map');setTimeout(()=>map.invalidateSize(),50)};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.closest('#empty')){sessionStorage.hideEmpty=1;$('empty').hidden=true}show(b.dataset.s)});
+const setMode=m=>{mode=m;document.body.classList.toggle('demomode',m=='demo');$('badge').textContent=m=='demo'?'DEMO MODE: sample data':'LIVE DATA';refresh()};
+$('live').onclick=()=>setMode('live');
+document.querySelectorAll('.demo').forEach(b=>b.onclick=async()=>{$('badge').textContent='Loading demo…';const r=await fetch('/api/demo/load',{method:'POST'});if(!r.ok)return $('badge').textContent='Demo failed to load';const x=await r.json();area=null;map.setView(x.center,13);setMode('demo')});
+show(innerWidth<=1100?'map':'report');$('badge').textContent='LIVE DATA';
+const choose=()=>{const c=found[$('city').value];area={lat:c.lat,lon:c.lon,km:25};clearPin();map.setView([c.lat,c.lon],12);refresh()};
+$('city').onchange=choose;
+$('find').onsubmit=async e=>{e.preventDefault();const say=t=>{$('msg').textContent=t;$('total').textContent=t};say('Searching…');
+ try{const r=await fetch('/api/geocode?q='+encodeURIComponent($('place').value));const x=await r.json();if(!r.ok)throw x;if(!x.length)return say('No city found. Check the spelling.');
+ found=x;$('city').replaceChildren(...x.map((c,i)=>new Option(c.name,i)));$('city').hidden=false;say('');choose()}catch(err){say(typeof err.detail=='string'?err.detail:'City search failed.')}};
+$('world').onclick=()=>{area=null;$('city').hidden=true;resetMap();refresh()};
+resetMap();load();setInterval(load,15000);
+</script></html>

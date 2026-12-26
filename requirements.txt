@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sqlalchemy
+scikit-learn
+numpy
+joblib
+pytest
+httpx
+python-dotenv
